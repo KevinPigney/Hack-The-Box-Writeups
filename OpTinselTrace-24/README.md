@@ -1556,3 +1556,399 @@ The attacker didn't need to start with a traditional exploit. Simply getting a c
 This was another reminder that regardless of whether I'm investigating Windows, Linux, cloud infrastructure, or AI applications, the same investigative process continues to apply:
 
 **Understand the environment -> Identify suspicious activity -> Follow the evidence -> Correlate artifacts -> Reconstruct the attack.**
+
+<br>
+
+# OpTinselTrace24-5 Sherlock - DFIR Write-up
+
+![](./screenshots/Tale-of-Maple-Syrup.png)
+
+**Hack The Box Initial Information:**
+
+Twinkle Snowberry, who has worked as the chief decorator in Santa's workshop for years, is suspected of assisting Krampus and his cybercriminal group. After months of disagreements with Santa, things have taken a turn for the worse, and Santa's workstation has been hit with ransomware. Twinkle's company-owned Android phone has been seized, and a forensic examination is being conducted to determine whether he was involved in the attack.
+
+### Introduction
+
+This Sherlock introduced another area of digital forensics I hadn't worked with before: **Android mobile forensics**.
+
+Going into this challenge, I had pretty much no experience investigating Android devices, so my first priority was finding a tool that could help me make sense of the forensic collection. After doing some research, I came across **ALEAPP (Android Logs, Events, and Protobuf Parser)**, an open-source tool designed to parse and analyze Android artifacts.
+
+Interestingly, this Sherlock was rated **Hard**, but after getting ALEAPP set up and spending some time exploring the generated HTML report, the investigation ended up being pretty straightforward. Once I understood how the report was organized and what information was available, it was mostly a matter of navigating through the different artifacts and connecting the findings.
+
+I wouldn't say this was my favorite Sherlock so far. While it was cool getting introduced to mobile forensics and learning a new tool, most of the challenge involved looking through the ALEAPP report rather than doing much deeper investigative work. It felt more like an exercise in learning how to navigate the tool, which is still valuable, just not necessarily the kind of challenge I enjoy the most.
+
+The password-cracking portions also weren't really my thing. I've noticed that password cracking comes up fairly often in Hack The Box Sherlocks, and personally, those sections tend to feel a little too **CTF-like** compared to the type of DFIR work I'm interested in practicing. Password recovery can absolutely have a place in real investigations, but spending time cracking passwords just to answer a challenge question doesn't always feel like the best use of my time.
+
+That being said, I still got something valuable out of this Sherlock. I learned how to use ALEAPP, got a better idea of what artifacts can be recovered from an Android device, and saw how mobile application data can help reconstruct an insider threat investigation.
+
+**Even if the investigation itself wasn't particularly challenging, getting comfortable with a completely new forensic tool and artifact collection made it worthwhile.**
+
+<br>
+
+## Getting Familiar With the Android Collection
+
+Before diving into the investigation, I spent some time looking through the provided Android forensic collection.
+
+The two main directories were: `data` and `storage`
+
+The `data` directory contained application data, databases, settings, and other system-level information.
+
+The `storage` directory contained more user-accessible files, such as downloads, documents, pictures, and other content stored on the device.
+
+Since manually reviewing every application directory would be pretty time-consuming, I wanted to find a tool that could parse these artifacts and present the information in a more readable format.
+
+That's where **ALEAPP** came in.
+
+ALEAPP is an open-source Android forensic tool that supports parsing artifacts from a variety of applications and system components.
+
+GitHub: https://github.com/abrignoni/ALEAPP
+
+![](./screenshots/Github.png)
+
+After pointing ALEAPP at the extracted Android collection, I generated an HTML report and opened it in my browser.
+
+The report organized the recovered artifacts into different categories, including installed applications, browser history, downloads, and application-specific data.
+
+![](./screenshots/Report-Home.png)
+
+This made the collection much easier to work with, especially since I was still learning where Android stores different types of information.
+
+<br>
+
+## Identifying Suspicious Communication Through MEGA
+
+After generating the ALEAPP report, I started with a general overview of the available artifacts.
+
+One application immediately caught my attention: **MEGA**
+
+MEGA is a legitimate cloud storage and file-sharing service that also provides encrypted communication features.
+
+There's nothing inherently suspicious about someone using MEGA. However, considering this was a corporate-owned phone and I was investigating a suspected insider threat, the presence of a private communication service was worth looking into. In an enterprise environment, third-party messaging applications can provide a way for employees to communicate outside the organization's normal monitoring and security controls.
+
+I opened the **MEGA - Chat** artifact and found a lengthy conversation between Twinkle Snowberry and an individual using the email address: `krampusevilson@yahoo.com`
+
+![](./screenshots/email.png)
+
+The messages quickly made it clear that this wasn't a normal conversation. Twinkle was communicating directly with Krampus and discussing sensitive information about Santa's workshop.
+
+The ALEAPP report also contained information about when MEGA was first downloaded onto the phone: **`2024-11-04 11:24:28`**
+
+![](./screenshots/FirstDownloaded.png)
+
+The application's Android package name was: `mega.privacy.android.app`
+
+This gave me both the application responsible for the communication and a timestamp to begin building out the timeline.
+
+<br>
+
+## Identifying an Alternative Communication Channel
+
+While reviewing the MEGA conversations, I noticed that Twinkle was aware of the risks associated with communicating with Krampus through his work environment. At one point, he mentioned that he couldn't risk being caught using MEGA on his work computer. Instead, he provided a personal email address that could be used as another communication channel: `TwinklesnowberryAlt@gmail.com`
+
+This was an interesting detail because it suggested that Twinkle was intentionally trying to keep his communications with Krampus separate from the organization's normal systems. Rather than using the company's internal IceChat service, he was communicating through MEGA and sharing an alternative personal email account.
+
+In the context of an insider threat investigation, this is important because employees attempting to hide their activity may move communications to personal accounts, private messaging services, or unmanaged devices.
+
+<br>
+
+## The Deal Between Twinkle and Krampus
+
+As I continued reading through the MEGA messages, the motivation behind Twinkle's actions became much clearer.
+
+Krampus had offered Twinkle: **`$69,000`**. In exchange, Twinkle was expected to provide sensitive information that would help Krampus gain access to Santa's environment.
+
+![](./screenshots/money.png)
+
+One of the main requests was for working credentials or externally accessible services, such as RDP or SSH, that could be used to access internal systems. Essentially, Krampus wanted Twinkle to use his position as an employee to gather information that would make breaking into the environment easier.
+
+Rather than attempting to discover everything from the outside, the attacker was paying someone who already had internal access. This was a pretty straightforward example of an **insider threat**, where someone with legitimate access to an organization intentionally abuses that access to assist an attacker.
+
+<br>
+
+## Identifying Twinkle's Cryptocurrency Payment
+
+The MEGA conversation also revealed how Krampus was paying Twinkle for the stolen information.
+
+The agreed payment method was a cryptocurrency called: `Elfereum`
+
+The associated wallet address was: `LVg2kJoFNg45Nbpy53h7Fe1wKyeNJHeXV2`
+
+![](./screenshots/elfereum.png)
+
+According to the messages, Krampus sent Twinkle an initial payment of: **`$34,500`**
+
+This represented half of the agreed $69,000. The payment followed Twinkle providing sensitive information to the attacker, including an archive containing employee information. This was an important part of the investigation because it provided evidence that the information sharing was intentional and financially motivated. Twinkle wasn't simply making a mistake or accidentally exposing information.
+
+<br>
+
+## Identifying the Sensitive Information Shared With Krampus
+
+One particularly important detail in the MEGA conversations was Twinkle sharing an archive containing information about Santa's workshop.
+
+The archive was named: `info-send.zip`
+
+Based on the messages, the archive contained sensitive internal information, including employee email addresses.
+
+This was especially interesting because it connected directly to the earlier OpTinselTrace investigation involving **Bingle Jollybeard**.
+
+In Part 1, Bingle's workstation was compromised after he interacted with a malicious shortcut disguised as a PDF.
+
+The employee information Twinkle provided could have helped Krampus identify employees and prepare targeted social engineering attacks. This was one of the more interesting connections between the Sherlocks so far.
+
+Information recovered from Twinkle's mobile phone provided additional context about how Krampus may have obtained the employee details used during the earlier compromise.
+
+The MEGA conversations also revealed that Twinkle had shared additional internal information, including:
+- The VPN gateway address: `172.17.79.139`
+- Information about remote access services
+- Details indicating that the organization's email security filters would be down for maintenance for approximately two days
+
+The VPN gateway was particularly important because it could help explain how an external attacker might gain access to services that were otherwise only reachable from inside the organization's network.
+
+The email filtering information was also useful to Krampus because it could potentially help him time phishing attempts around a period when some security protections were unavailable.
+
+<br>
+
+## Investigating Twinkle's Google Keep Notes
+
+After reviewing the MEGA conversations, I wanted to see whether there were any other artifacts on Twinkle's phone that could provide more information about what he was planning.
+
+While continuing through the ALEAPP report, I came across activity associated with **Google Keep**, a note-taking application available on Android devices. This caught my attention because personal notes can sometimes reveal information that wouldn't necessarily show up in messages or other communication logs, especially when someone is planning or keeping track of certain tasks.
+
+Inside the report, I identified a note titled: `Collect Information`
+
+The note was created at: **`2024-11-04 12:14:55`**
+
+Its contents stated: > I will need to find any ssh or rdp access that is open to internet. Will need to find their email address as well, maybe krampus will need those as well!!
+
+![](./screenshots/Espionage.png)
+
+This was a pretty interesting find because it lined up directly with what Krampus had been asking Twinkle to provide in the MEGA conversations. Twinkle was specifically looking for **SSH or RDP services accessible from the internet**, along with employee email addresses that Krampus could potentially use in future attacks.
+
+The note also helped establish that Twinkle wasn't simply responding to requests from Krampus. He was actively making plans to gather information that could help the attacker gain access to Santa's environment. This was another good example of why it's worth looking beyond the obvious communication artifacts during an investigation. The MEGA messages showed what Twinkle was discussing with Krampus, while the Google Keep note provided additional evidence of his intentions.
+
+<br>
+
+## Investigating Twinkle's Browser History
+
+After identifying Twinkle's intentions through the MEGA conversations and Google Keep note, I moved into the browser artifacts to see whether his activity supported those plans.
+
+For this, I reviewed the **Firefox browsing history** recovered by ALEAPP.
+
+A couple of searches immediately stood out: `how to find out which ports are open to internet in your digital environment` and `justbeamit`
+
+The first search was consistent with Twinkle's stated goal of identifying externally accessible services such as SSH and RDP. The second search introduced another application I wanted to investigate.
+
+**JustBeamIt** is a browser-based file transfer service that allows users to transfer files between devices. While a service like this can be used legitimately, it can also provide a way to move files outside an organization's approved file-sharing systems.
+
+In this investigation, the service appeared to be used to move internal files from Twinkle's corporate workstation onto his mobile phone. That gave me another useful lead, if Twinkle had used JustBeamIt to transfer the archive mentioned in the MEGA conversations, there might be evidence of that transfer in the phone's browser download history.
+
+<br>
+
+## Identifying the File Transfer Through JustBeamIt
+
+I continued investigating the Firefox artifacts, this time focusing on the **Firefox - Downloads** report in ALEAPP.
+
+While reviewing the downloaded files, I identified an archive named: `info-send.zip`
+
+![](./screenshots/downloads.png)
+
+This was the same filename mentioned earlier in the MEGA conversations.
+
+The download URL was: `https://eu.justbeamit.com:8443/download?token=um9w7`
+
+This was an important correlation because it helped reconstruct how the sensitive information moved between devices. Twinkle appeared to have used JustBeamIt to transfer files from his workstation to his mobile phone, where he could then share them with Krampus through MEGA.
+
+The activity suggested the following sequence:
+
+**Internal Files -> JustBeamIt Transfer -> Twinkle's Mobile Phone -> MEGA -> Krampus**
+
+Rather than relying only on what Twinkle said in the messages, I now had browser evidence showing that the same archive had been downloaded onto the mobile device.
+
+<br>
+
+## Confirming When the Archive Was Shared
+
+After finding `info-send.zip` in Firefox's download history, I returned to the MEGA chat logs to determine when Twinkle actually shared the archive with Krampus.
+
+The conversation contained a record of the file being shared at: **`2024-11-05 12:04:24`**
+
+![](./screenshots/archive.png)
+
+This helped connect the two separate artifacts:
+- **Firefox Downloads:** Showed `info-send.zip` being transferred onto the mobile phone through JustBeamIt.
+- **MEGA Chat:** Showed the archive being shared with Krampus.
+
+Together, these artifacts provided evidence of intentional data transfer to an external threat actor.
+
+<br>
+
+## Password-Protected Archive and KeePass Database
+
+The final part of the Sherlock involved recovering passwords from the archive Twinkle shared with Krampus.
+
+I decided not to spend much time on this portion because it felt more like a traditional CTF password-cracking exercise than the forensic analysis I was interested in practicing. However, I still wanted to understand the general process and document the findings without leaving a gap in the investigation.
+
+According to the reference write-up, the archive `info-send.zip` was protected using **ZipCrypto**, an older ZIP encryption method.
+
+A screenshot recovered from the mobile device, `zipping(1).png`, showed the encryption settings and indicated that the archive password was 11 characters long.
+
+The write-up used a tool called **bkcrack**, which can recover the encryption keys used by ZipCrypto when enough known plaintext is available.
+
+In this case, an employee email address recovered from the MEGA conversation was used as a clue because the archive contained an `Emails.txt` file.
+
+The recovered archive password was: `passdrow69#`
+
+Inside the archive was a KeePass password database: `SANTA-CONFIDENTIAL-PROD-ITR.kdbx`
+
+KeePass is a password manager that stores credentials inside an encrypted database protected by a master password.
+
+The reference write-up demonstrated using `keepass2john` to extract a crackable representation of the database, followed by **John the Ripper** to recover its master password.
+
+The recovered values were:
+- **ZIP Archive Password:** `passdrow69#`
+- **KeePass Master Password:** `weed420`
+- **Santa's Workstation Password:** `IHaveToSaveChristmas!$`
+
+The workstation password was stored inside a KeePass entry named: `SANTA'S WORKSTATION NORTH.POLE`
+
+Although I didn't personally perform the password cracking, this portion of the challenge was still important to the overall attack story.
+
+It showed that the archive shared by Twinkle contained more than just employee information. It also contained a password database with credentials for Santa's workstation.
+
+That was a particularly serious exposure considering the scenario stated that Santa's workstation had been compromised by ransomware.
+
+<br>
+
+## Attack Timeline
+
+Based on the Android artifacts and recovered communications, the insider threat activity can be reconstructed as follows:
+
+- **November 4, 2024 - 11:24:28:** MEGA is first downloaded onto Twinkle's corporate Android phone.
+- **November 4, 2024 - 12:14:55:** Twinkle creates a Google Keep note titled `Collect Information`, describing plans to identify exposed SSH/RDP services and employee email addresses.
+- **Communication With Krampus:** MEGA conversations reveal that Twinkle is communicating with `krampusevilson@yahoo.com`.
+- **Alternative Communication:** Twinkle provides his personal email address, `TwinklesnowberryAlt@gmail.com`, to avoid using MEGA on his work computer.
+- **Financial Agreement:** Krampus offers Twinkle $69,000 in exchange for sensitive information and access to Santa's environment.
+- **Internal Reconnaissance:** Firefox history shows Twinkle researching how to identify services and ports exposed to the internet.
+- **Sensitive Information Disclosure:** Twinkle shares the VPN gateway `172.17.79.139` and information about scheduled email security maintenance.
+- **File Transfer Preparation:** Twinkle uses JustBeamIt to transfer `info-send.zip` from his workstation to his mobile phone.
+- **November 5, 2024 - 12:04:24:** MEGA chat logs show Twinkle sharing `info-send.zip` with Krampus.
+- **Cryptocurrency Payment:** Krampus sends an initial payment of $34,500 to Twinkle's Elfereum wallet.
+- **Archive Contents:** The shared archive contains internal information and a KeePass database named `SANTA-CONFIDENTIAL-PROD-ITR.kdbx`.
+- **Credential Exposure:** The reference write-up demonstrates that the KeePass database contains credentials for Santa's workstation.
+
+<br>
+
+## Final Assessment
+
+OpTinselTrace24-5 was my first experience investigating **Android mobile forensic artifacts**, and while the Sherlock itself wasn't particularly difficult, it was a good opportunity to get familiar with a new tool and understand what kind of evidence can be recovered from a mobile device.
+
+After discovering **ALEAPP** and spending some time exploring the generated HTML report, the investigation became pretty straightforward. Most of my time was spent reviewing the different artifacts, identifying anything suspicious, and connecting those findings to build out the larger story.
+
+The **MEGA chat logs** were easily the most valuable part of the collection. They contained direct conversations between Twinkle and Krampus, revealing that Twinkle had agreed to provide sensitive company information and internal access in exchange for **$69,000**, with an initial payment of **$34,500** through Elfereum.
+
+From there, I was able to use several other artifacts to support what I had found in the conversations.
+
+The Google Keep note showed Twinkle planning to identify exposed SSH and RDP services, along with employee email addresses. Firefox browsing history showed him researching externally accessible ports and using JustBeamIt, a browser-based file transfer service.
+
+The Firefox download history was especially useful because it contained `info-send.zip`, the same archive Twinkle later shared with Krampus through MEGA. This helped me connect the file transfer activity to the conversations and better understand how sensitive information was being moved out of the organization.
+
+The final portion of the Sherlock involved cracking passwords to access the archive and a KeePass database containing credentials for Santa's workstation. I chose to skip the actual password cracking because it felt more like a CTF exercise than the type of forensic analysis I wanted to focus on. However, I still reviewed the reference write-up to understand the process and the significance of the recovered credentials.
+
+One of the more interesting parts of this investigation was how it **connected back to the earlier Sherlocks**.
+
+The employee information Twinkle shared could have helped Krampus prepare the social engineering attack against Bingle Jollybeard, while the exposed VPN gateway information could help explain how the attacker gained access to internal services.
+
+It was cool to see some of the missing pieces from the previous investigations start coming together. Rather than looking at each Sherlock as a completely separate incident, I was beginning to get a better understanding of the larger attack and how the different compromises may have been connected.
+
+The overall insider threat activity can be summarized as:
+
+**Internal Reconnaissance -> Sensitive Information Collection -> File Transfer Through JustBeamIt -> Exfiltration Through MEGA -> Cryptocurrency Payment -> Credential Exposure**
+
+My biggest takeaway from this Sherlock was seeing just how much information can be recovered from mobile application artifacts. Even though the evidence came from a phone, I was able to reconstruct activity involving corporate systems, internal infrastructure, private communications, and external file transfers.
+
+I wouldn't say this was my favorite Sherlock so far. Once I got comfortable with ALEAPP, much of the investigation involved navigating the report and finding the relevant entries rather than working through a particularly challenging forensic problem. The password-cracking portion also wasn't something I was especially interested in spending time on.
+
+That being said, **learning a new forensic tool and getting exposure to mobile forensics still made the challenge worthwhile**. Not every Sherlock needs to be overly complicated to teach me something useful.
+
+If anything, this investigation reinforced two things I've been noticing throughout the series: **the importance of correlating evidence across different artifacts, and the fact that serious security incidents don't always involve sophisticated malware or exploits**.
+
+Sometimes a few chat messages, a browser download, and a note left behind can tell you almost everything you need to know about what happened.
+
+<br>
+
+## Key Indicators
+
+- **Suspected Insider:** Twinkle Snowberry
+- **Threat Actor:** Krampus
+- **Threat Actor Email:** `krampusevilson@yahoo.com`
+- **Twinkle's Alternative Email:** `TwinklesnowberryAlt@gmail.com`
+- **Communication Application:** MEGA
+- **Android Package Name:** `mega.privacy.android.app`
+- **MEGA First Download:** `2024-11-04 11:24:28`
+- **Agreed Payment:** `$69,000`
+- **Initial Payment:** `$34,500`
+- **Cryptocurrency:** Elfereum
+- **Cryptocurrency Wallet:** `LVg2kJoFNg45Nbpy53h7Fe1wKyeNJHeXV2`
+- **VPN Gateway:** `172.17.79.139`
+- **Google Keep Database:** `keep.db`
+- **Google Keep Note:** `Collect Information`
+- **Note Creation:** `2024-11-04 12:14:55`
+- **File Transfer Service:** JustBeamIt
+- **Transferred Archive:** `info-send.zip`
+- **Download URL:** `https://eu.justbeamit.com:8443/download?token=um9w7`
+- **Archive Shared:** `2024-11-05 12:04:24`
+- **ZIP Encryption:** ZipCrypto
+- **ZIP Archive Password:** `passdrow69#`
+- **KeePass Database:** `SANTA-CONFIDENTIAL-PROD-ITR.kdbx`
+- **KeePass Master Password:** `weed420`
+- **Santa's Workstation Password:** `IHaveToSaveChristmas!$`
+
+<br>
+
+## MITRE ATT&CK Mapping
+
+The activity observed during the investigation included:
+
+- **T1539 - Steal Web Session Cookie (not established)**
+  - No evidence in this investigation confirmed theft of browser session cookies. The significant browser artifacts were searches, downloads, and file-transfer activity.
+
+- **T1537 - Transfer Data to Cloud Account**
+  - Twinkle used MEGA to share sensitive information with Krampus. The evidence supports transfer through a cloud service, although confirming this specific technique would require determining whether the data was transferred to an attacker-controlled cloud account.
+
+- **T1530 - Data from Cloud Storage Object (not established)**
+  - The investigation involved cloud storage services, but the available evidence primarily supported collection and transfer of internal files rather than unauthorized retrieval from existing cloud storage.
+
+- **T1552.001 - Unsecured Credentials: Credentials In Files**
+  - The leaked archive contained a KeePass database holding sensitive credentials, including a password for Santa's workstation.
+
+- **T1098 - Account Manipulation (not established)**
+  - The recovered evidence did not demonstrate changes to user accounts or permissions.
+
+The clearest observed behaviors were **insider-assisted collection of sensitive information, use of unauthorized communication channels, transfer of files outside the organization, and exposure of stored credentials**.
+
+<br>
+
+## Next Steps
+
+If this were a real incident, my immediate next steps would include:
+
+- Preserve Twinkle's mobile device and forensic acquisition for further analysis.
+- Investigate Twinkle's corporate workstation to determine exactly which files were accessed and transferred.
+- Review MEGA communications for additional attachments or information shared with Krampus.
+- Investigate the personal email address used by Twinkle as an alternative communication channel.
+- Search network and browser telemetry for additional JustBeamIt transfers.
+- Determine whether `info-send.zip` was transferred to any other devices or accounts.
+- Identify all employee information and credentials exposed through the archive.
+- Reset Santa's workstation credentials and any other passwords stored in the leaked KeePass database.
+- Investigate access to the VPN gateway `172.17.79.139` and review related authentication activity.
+- Review the period when the organization's email filters were unavailable for suspicious incoming messages.
+- Correlate the leaked employee information with the earlier social engineering attacks against Bingle Jollybeard.
+- Review any available cryptocurrency transaction records associated with Twinkle's Elfereum wallet.
+- Determine whether other employees were involved in the information sharing.
+- Review controls surrounding corporate mobile devices, personal cloud storage services, and unauthorized file transfers.
+
+The biggest lesson from this investigation was that **insider threats can provide attackers with information and access that would otherwise be much more difficult to obtain**.
+
+Rather than exploiting their way into every system, Krampus appeared to rely on someone who already worked inside the organization.
+
+This Sherlock was a good introduction to Android mobile forensics and another reminder of why correlating evidence across different applications and devices is so important.
