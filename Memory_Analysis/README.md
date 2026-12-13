@@ -1,6 +1,6 @@
 ## Setting Up Volatility3 (Windows)
 
-Before analyzing the memory dump, I installed Volatility 3 using Python and set up a virtual environment (`.venv`) to keep its dependencies separate from my other projects.
+Before analyzing the memory dump, I installed Volatility3 using Python and set up a virtual environment (`.venv`) to keep its dependencies separate from my other projects.
 
 **1. Create and activate a virtual environment**
 
