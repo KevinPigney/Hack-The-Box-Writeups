@@ -139,7 +139,7 @@ vol -f .\dump.mem windows.pslist.PsList --pid 7592 --dump
 Then calculated the SHA256 hash of the dumped file:
 
 ```powershell
-Get-FileHash .\7592.lsass.exe.0x2238edc0000.dmp -Algorithm SHA256
+Get-FileHash .\7592.lsass.exe.0x2238edc0000.dmp
 ```
 
 **SHA256:** `ac87ce8b5902643dfedf4c3c02b91d7e06743e0bc2f3f87b0a4fbdd6ad111670`
