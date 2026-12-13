@@ -170,9 +170,7 @@ vol -f .\dump.mem windows.getsids.GetSIDs --pid 7592
 
 ![](./screenshots/getsids.png)
 
-This identified the account as:
-
-`CyberJunkie`
+This identified the account as: `CyberJunkie`
 
 **`windows.envars` - Process environment variables**
 
