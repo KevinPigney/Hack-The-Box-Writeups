@@ -48,7 +48,7 @@ A quick walkthrough of my investigation into the **Memory Analysis Sherlock** on
 
 # Memory_Analysis (HTB Sherlock) - Memory Analysis with Volatility3
 
-![](./screenshots/Memory_Analysis.PNG)
+![](./screenshots/Memory_Analysis.png)
 
 **Hack The Box Initial Information:**
 
@@ -64,7 +64,7 @@ I started by running `windows.info` to get basic information about the system.
 vol -f .\dump.mem windows.info
 ```
 
-![](./screenshots/windows.info.PNG)
+![](./screenshots/windows.info.png)
 
 This plugin provides details like the OS version, architecture, and system time (when the memory dump fired off).
 - **OS:** Windows 10 (x64)
@@ -116,7 +116,7 @@ While reviewing `pstree`, I noticed:
 - **PID:** `7592`
 - **Path:** `C:\Windows\System\lsass.exe`
 
-![](./screenshots/pstree.PNG)
+![](./screenshots/pstree.png)
 
 The legitimate `lsass.exe` normally runs from:
 
@@ -134,7 +134,7 @@ To investigate the suspicious executable, I used `pslist` with `--dump` to extra
 vol -f .\dump.mem windows.pslist.PsList --pid 7592 --dump
 ```
 
-![](./screenshots/pslist-dump.PNG)
+![](./screenshots/pslist-dump.png)
 
 Then calculated the SHA256 hash of the dumped file:
 
@@ -146,7 +146,7 @@ Get-FileHash .\7592.lsass.exe.0x2238edc0000.dmp -Algorithm SHA256
 
 I searched the hash on VirusTotal and found it was associated with **WinPEAS**, a tool commonly used for Windows privilege escalation enumeration.
 
-![](./screenshots/VT.PNG)
+![](./screenshots/VT.png)
 
 - **VirusTotal:** 52/70 vendors flagged the file.
 - **Actual tool:** `winPEAS.exe`
@@ -168,7 +168,7 @@ Next, I wanted to figure out which account was associated with the suspicious pr
 vol -f .\dump.mem windows.getsids.GetSIDs --pid 7592
 ```
 
-![](./screenshots/getsids.PNG)
+![](./screenshots/getsids.png)
 
 This identified the account as:
 
@@ -180,7 +180,7 @@ This identified the account as:
 vol -f .\dump.mem windows.envars.Envars --pid 7592
 ```
 
-![](./screenshots/envars.PNG)
+![](./screenshots/envars.png)
 
 This returned additional information:
 
@@ -203,13 +203,13 @@ Finally, I used `hashdump` to recover local Windows account password hashes.
 vol -f .\dump.mem windows.registry.hashdump.Hashdump
 ```
 
-![](./screenshots/hashdump.PNG)
+![](./screenshots/hashdump.png)
 
 This returned NT hashes for the local accounts, including `CyberJunkie`.
 
 I searched the user's NT hash using CrackStation, which identified the password as: `password123`
 
-![](./screenshots/crackstation.PNG)
+![](./screenshots/crackstation.png)
 
 Great password hygiene! :)
 
