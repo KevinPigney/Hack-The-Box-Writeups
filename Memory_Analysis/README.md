@@ -39,7 +39,7 @@ pip install pycryptodome
 
 ### Introduction
 
-A quick walkthrough of my investigation into the **Memory Analysis Sherlock** on Hack The Box, using Volatility 3 to investigate a Windows memory dump. I wanted to document the basic workflow I followed so I can reuse it in future memory investigations.
+A quick walkthrough of my investigation into the **Memory Analysis Sherlock** on Hack The Box, using Volatility3 to investigate a Windows memory dump. I wanted to document the basic workflow I followed so I can reuse it in future memory investigations.
 
 ### Tool Used:
 - [Volatility3](https://github.com/volatilityfoundation/volatility3)
@@ -219,7 +219,7 @@ In a real investigation, I would treat these hashes as sensitive and avoid submi
 
 <br>
 
-## Quick Reference - Volatility 3 Plugins
+## Quick Reference - Volatility3 Plugins
 
 | Plugin | What it does |
 |---|---|
